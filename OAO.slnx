@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OAO.Engine/OAO.Engine.csproj" />
+    <Project Path="src/OAO/OAO.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OAO.Engine.Tests/OAO.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

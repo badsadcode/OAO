@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OAO — Over and Out</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">OAO</span><span class="tagline">Over and Out</span></div>
+  <div class="onair" id="onair" hidden><span class="dot"></span>LIVE <span id="liveTime">00:00:00</span></div>
+  <div class="rec-badge" id="recBadge" hidden><span class="dot"></span>REC <span id="recTime">00:00:00</span></div>
+  <div class="spacer"></div>
+  <button class="ghost" id="btnLayout" title="Rearrange panels">▦ Layout</button>
+  <button class="ghost" id="btnTheme" title="Colours and size">◐ Theme</button>
+  <button class="ghost" id="btnSettings" title="Stream key, folders, quality">⚙ Settings</button>
+</header>
+
+<div class="layout-bar" id="layoutBar" hidden>
+  <span>Drag a panel's title onto another panel to swap them.</span>
+  <label>Preset
+    <select id="layoutPreset">
+      <option value="classic">Classic</option>
+      <option value="focus">Focus (big preview)</option>
+      <option value="cockpit">Cockpit (controls left)</option>
+    </select>
+  </label>
+  <span class="toggles" id="panelToggles"></span>
+  <button id="layoutDone" class="primary">Done</button>
+</div>
+
+<main class="grid" id="grid">
+  <section class="panel" data-panel="preview">
+    <h2 draggable="true">Preview</h2>
+    <div class="body preview-body" id="previewBody">
+      <div class="preview-placeholder" id="previewPlaceholder">
+        <div class="ph-title">Preview</div>
+        <div class="ph-text" id="previewText">Starting the engine…</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="controls">
+    <h2 draggable="true">Controls</h2>
+    <div class="body controls">
+      <button class="big live" id="btnLive"><span class="ico">●</span><span class="lbl">Go Live</span></button>
+      <button class="big rec" id="btnRec"><span class="ico">■</span><span class="lbl">Record</span></button>
+      <button class="big oao" id="btnOao" title="End the stream and the recording">
+        <span class="ico">✦</span><span class="lbl">Over and Out</span>
+      </button>
+      <p class="hint" id="keyHint" hidden>No stream key yet. Add it in <a href="#" data-open="settings">Settings</a>.</p>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="status">
+    <h2 draggable="true">Engine</h2>
+    <div class="body">
+      <dl class="facts">
+        <dt>State</dt><dd id="stEngine">…</dd>
+        <dt>Canvas</dt><dd id="stCanvas">–</dd>
+        <dt>Encoder</dt><dd id="stEncoder">picked on first start</dd>
+        <dt>Plugins</dt><dd id="stModules">–</dd>
+      </dl>
+      <p class="warn" id="stFailed" hidden></p>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="log">
+    <h2 draggable="true">Log
+      <span class="h-actions">
+        <label class="chk"><input type="checkbox" id="logProblems"> problems only</label>
+        <button class="ghost small" id="btnLogFolder">Open log file</button>
+      </span>
+    </h2>
+    <div class="body log" id="log"></div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts"></div>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <fieldset>
+      <legend>YouTube</legend>
+      <label>Stream key <span class="muted" id="keyState"></span>
+        <input type="password" id="setKey" autocomplete="off" placeholder="paste from YouTube Studio → Go live → Stream">
+      </label>
+      <label class="chk"><input type="checkbox" id="setClearKey"> forget the saved key</label>
+      <label>Server <input id="setServer" spellcheck="false"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Quality <span class="muted">(after a restart)</span></legend>
+      <div class="row">
+        <label>Bitrate (kbps) <input type="number" id="setBitrate" min="500" max="51000" step="500"></label>
+        <label>FPS <select id="setFps"><option>30</option><option>60</option></select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Folders</legend>
+      <label>Recordings <input id="setRecord" spellcheck="false"></label>
+      <label>OBS Studio <span class="muted">(blank = find it automatically)</span>
+        <input id="setObs" spellcheck="false" placeholder="C:\Program Files\obs-studio">
+      </label>
+    </fieldset>
+    <menu>
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="btnRestart" type="button" class="ghost">Restart OAO</button>
+      <button id="btnSaveSettings" value="save" class="primary">Save</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dlgTheme">
+  <form method="dialog">
+    <h3>Theme</h3>
+    <div class="swatches" id="themeSwatches"></div>
+    <label>Accent <input type="color" id="thAccent"></label>
+    <label>UI size <input type="range" id="thScale" min="85" max="130" step="5"> <span id="thScaleVal"></span></label>
+    <label>Roundness <input type="range" id="thRadius" min="0" max="18" step="1"></label>
+    <menu>
+      <button id="thReset" type="button" class="ghost">Reset</button>
+      <button value="ok" class="primary">Done</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
