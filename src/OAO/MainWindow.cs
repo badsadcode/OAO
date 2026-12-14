@@ -16,7 +16,7 @@ namespace OAO;
 /// The one window. It hosts the web UI (wwwroot/, shown in WebView2) and the native preview, and passes messages
 /// between the UI and the engine. The message protocol is documented in docs/BRIDGE.md.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly LogFile _log = new();
@@ -63,6 +63,7 @@ public sealed class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         _previewHost = new PreviewHost(new WindowInteropHelper(this).Handle);
+        WirePreviewEditing();
     }
 
     // ------------------------------------------------------------------ web UI
@@ -169,6 +170,9 @@ public sealed class MainWindow : Window
                 case "setItemVisible":
                     _engine?.SetItemVisible(Str(msg, "scene"), (long?)msg["id"] ?? -1, (bool?)msg["visible"] ?? true);
                     SceneChanged();
+                    break;
+                case "selectItem":
+                    OnSelectItem(msg);
                     break;
                 case "setItemLocked":
                     _engine?.SetItemLocked(Str(msg, "scene"), (long?)msg["id"] ?? -1, (bool?)msg["locked"] ?? false);
@@ -321,13 +325,14 @@ public sealed class MainWindow : Window
                 new VideoSettings(Fps: _settings.Fps),
                 new EncoderSettings(VideoBitrateKbps: _settings.VideoBitrateKbps));
             _engine.OutputChanged += s => Dispatcher.BeginInvoke(() => OnOutputChanged(s));
+            WireEngineEditing(_engine);
             _engine.InitScenes();
             _engine.CreateGlobalAudio();
             var extra = _engine.LoadCollection(ScenesPath);
             if (extra == null) _engine.BuildStarterScene();
             else RestoreAudio(extra["audio"] as JsonObject);
             _sourceTypes = _engine.SourceTypes();
-            if (_previewHost != null) _preview = new ObsPreview(_previewHost.Hwnd, 16, 16, _engine.Video);
+            if (_previewHost != null) _preview = new ObsPreview(_previewHost.Hwnd, 16, 16, _engine.Video, _engine);
         }
         catch (Exception ex)
         {
@@ -418,6 +423,7 @@ public sealed class MainWindow : Window
         int Px(string k) => (int)Math.Round(((double?)m[k] ?? 0) * dpr);
         var visible = (bool?)m["visible"] ?? true;
         int x = Px("x"), y = Px("y"), w = Px("w"), h = Px("h");
+        if (_engine != null) _engine.EditUiScale = dpr;
         _previewHost?.Place(x, y, w, h, visible && _engine != null);
         if (visible && w > 0 && h > 0) _preview?.Resize((uint)w, (uint)h);
     }

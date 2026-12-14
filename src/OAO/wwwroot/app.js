@@ -543,6 +543,9 @@ host.on((m) => {
     case 'toast': toast(m.text, m.kind, m.action); break;
     case 'sourceForm': onSourceForm(m.form); break;
     case 'pathPicked': onPathPicked(m); break;
+    case 'previewSelect': onPreviewSelect(m); break;
+    case 'previewOpen': onPreviewOpen(m); break;
+    case 'previewDelete': $('btnDelSource').click(); break;
     case 'log': for (const l of m.lines || []) if (l.level === 'error') console.error(l.text); break;
   }
 });

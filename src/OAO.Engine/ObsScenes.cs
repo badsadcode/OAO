@@ -108,7 +108,7 @@ public sealed unsafe partial class ObsEngine
 
     private void SetProgram(nint sceneSource, bool animate)
     {
-        _current = sceneSource;
+        if (_current != sceneSource) { _current = sceneSource; ClearEditState(); } // item ids are per scene
         if (_transition == 0) { Obs.obs_set_output_source(0, sceneSource); return; }
         if (animate && TransitionMs > 0) Obs.obs_transition_start(_transition, ObsTransitionMode.Auto, TransitionMs, sceneSource);
         else Obs.obs_transition_set(_transition, sceneSource);
@@ -191,8 +191,9 @@ public sealed unsafe partial class ObsEngine
             else
             {
                 var src = Obs.obs_sceneitem_get_source(item);
-                uint sw = Obs.obs_source_get_width(src), sh = Obs.obs_source_get_height(src);
-                if (sw > 0 && sh > 0) t.Scale = new Vec2(width / sw, height / sh);
+                Obs.obs_sceneitem_get_crop(item, out var c);
+                int vw = (int)Obs.obs_source_get_width(src) - c.Left - c.Right, vh = (int)Obs.obs_source_get_height(src) - c.Top - c.Bottom;
+                if (vw > 0 && vh > 0) t.Scale = new Vec2(width / vw, height / vh);
             }
             Obs.obs_sceneitem_set_info2(item, ref t);
         });
@@ -461,7 +462,9 @@ public sealed unsafe partial class ObsEngine
     {
         var src = Obs.obs_sceneitem_get_source(item);
         uint sw = Obs.obs_source_get_width(src), sh = Obs.obs_source_get_height(src);
-        var (w, h) = t.BoundsType != ObsBoundsType.None ? (t.Bounds.X, t.Bounds.Y) : (sw * t.Scale.X, sh * t.Scale.Y);
+        Obs.obs_sceneitem_get_crop(item, out var c);
+        var (w, h) = t.BoundsType != ObsBoundsType.None ? (t.Bounds.X, t.Bounds.Y)
+            : (Math.Max(0, (int)sw - c.Left - c.Right) * t.Scale.X, Math.Max(0, (int)sh - c.Top - c.Bottom) * t.Scale.Y);
         var bounds = t.BoundsType switch
         {
             ObsBoundsType.None => "none", ObsBoundsType.ScaleInner => "fit", ObsBoundsType.Stretch => "stretch",

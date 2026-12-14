@@ -13,10 +13,13 @@ public sealed unsafe class ObsPreview : IDisposable
     private nint _display;
     private GCHandle _self;
     private readonly uint _baseW, _baseH;
+    private readonly ObsEngine? _editor;
 
     /// <param name="hwnd">A child window that belongs to OAO and is never drawn by anything else.</param>
-    public ObsPreview(nint hwnd, uint width, uint height, VideoSettings video, uint backgroundRgb = 0x15131c)
+    /// <param name="editor">Draws the selection, handles and snap guides on top (M2b). Null = plain output.</param>
+    public ObsPreview(nint hwnd, uint width, uint height, VideoSettings video, ObsEngine? editor = null, uint backgroundRgb = 0x15131c)
     {
+        _editor = editor;
         _baseW = video.BaseWidth;
         _baseH = video.BaseHeight;
         var init = new GsInitData
@@ -54,6 +57,7 @@ public sealed unsafe class ObsPreview : IDisposable
             Obs.obs_render_main_texture();
             Obs.gs_projection_pop();
             Obs.gs_viewport_pop();
+            p._editor?.DrawEditOverlay(cx, cy);
         }
         catch { }
     }

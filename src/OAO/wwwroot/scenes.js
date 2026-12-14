@@ -70,6 +70,7 @@ function renderSources() {
   if (selected && (!scene || selected.scene !== scene.uuid || !items.some((i) => i.id === selected.id))) selected = null;
   $('btnSourceProps').disabled = !selected;
   $('btnDelSource').disabled = !selected;
+  syncSelection();
   if (!scene) { src.replaceChildren(el('div', 'empty', 'Sources appear when the engine is running.')); return; }
   if (!items.length) { src.replaceChildren(el('div', 'empty', 'This scene is empty. Press + to add your screen, a game, a webcam, an image, text or a web overlay.')); return; }
   src.replaceChildren(...items.map((it, index) => {
@@ -91,6 +92,32 @@ function renderSources() {
     listDrag(row, 'item', it.id, index, (id, to) => host.send({ type: 'moveItem', scene: scene.uuid, id, index: to }));
     return row;
   }));
+}
+
+// The preview draws the selection (M2b), so the host needs to know it. Sent only when it changes.
+let sentSelection = '';
+function syncSelection() {
+  const key = selected ? `${selected.scene}:${selected.id}` : '';
+  if (key === sentSelection) return;
+  sentSelection = key;
+  host.send({ type: 'selectItem', scene: selected ? selected.scene : null, id: selected ? selected.id : null });
+}
+
+// Clicked in the preview: follow it here. If the Properties drawer is open, it switches to the new item.
+function onPreviewSelect(m) {
+  selected = m.id != null ? { scene: m.scene, id: m.id } : null;
+  sentSelection = selected ? `${m.scene}:${m.id}` : '';
+  renderSources();
+  const it = selectedItem();
+  if (it && form && form.itemId !== it.id) openProperties(selected.scene, it);
+  const row = document.querySelector('#sourceList .source-row.selected');
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+
+function onPreviewOpen(m) {
+  const scene = currentScene();
+  const it = scene && (scene.items || []).find((i) => i.id === m.id);
+  if (it) openProperties(scene.uuid, it);
 }
 
 const selectedItem = () => { const s = currentScene(); return s && selected && (s.items || []).find((i) => i.id === selected.id); };

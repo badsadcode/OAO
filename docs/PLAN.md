@@ -41,7 +41,7 @@ like.
 | **Borrow libobs from an installed OBS** (33+) instead of building it | Building OBS from source on Windows is a project of its own. Using the official binaries gets us the real engine on day one. Later we can ship a trimmed copy in `runtime/obs` (the locator already checks there). |
 | **Our own module list** instead of `obs_load_core_modules()` | That call also loads OBS's Qt UI plugins (frontend-tools, decklink UI…), which expect OBS's window. We load only what OAO uses (`ObsRuntime.WantedModules`). |
 | **Web UI in WebView2** | The UI is going to change constantly. HTML/CSS is the fastest thing to restyle, themes are just CSS variables, and a layout is just JSON. It's also the stack used in Tom's other apps. |
-| **Native preview window placed over the web panel** | libobs needs a real HWND to draw into. Downside: HTML can't draw *over* it ("airspace"), so the UI hides the preview while a dialog is open or the layout is being edited. In M2 the scene editor's handles will be drawn by libobs itself, inside the preview (as OBS does). |
+| **Native preview window placed over the web panel** | libobs needs a real HWND to draw into. Downside: HTML can't draw *over* it ("airspace"), so the UI hides the preview while a dialog is open or the layout is being edited. The editor's selection, handles and snap guides are drawn by libobs itself, inside the preview (as OBS does), and the preview window takes the mouse directly (M2b). |
 | **Overlays = browser sources** | Supporters credits, alerts and the like are HTML pages rendered by obs-browser in a scene. That's easy to design, and they're animated for free. |
 | **Stream key encrypted with DPAPI** | Only Tom's Windows account can decrypt `settings.json`'s key. |
 | **One log file per run** in `%APPDATA%\OAO\logs` | Contains libobs's own log too. When something breaks, send that file to Sage. |
@@ -76,9 +76,15 @@ like.
       form generated from libobs's own property descriptions (so every source type works, including plugins)
 - [x] Save and load the scene collection (`%APPDATA%\OAO\scenes.json`, libobs's format + our `oao` block, autosaved)
 
-**M2b — edit in the preview (next)**
-- Select, drag, resize and crop sources directly in the preview, with snapping and guides (drawn by libobs, like OBS)
-- Probably also: copy/paste sources between scenes, filters (chroma key, noise suppression), source groups
+**M2b — edit in the preview ✅ code written, ⏳ first run on Tom's PC**
+- [x] Click to select (topmost wins; clicking inside the selected item keeps it), hover outline, synced with Sources
+- [x] Drag to move (Shift = straight line), 8 handles to resize (corners keep proportions, Shift = free),
+      Alt+drag a handle to crop, works on rotated items too
+- [x] Snapping to the canvas edges and centre and to other items, with pink guides (hold Ctrl to not snap)
+- [x] Arrow keys nudge 1 px (Shift: 10), Esc cancels a drag or deselects, Delete removes, double-click = Properties
+- [x] Locked and hidden items can't be picked in the preview, so you can click through a locked background
+- Drawn by libobs inside the preview (selection, handles, guides), because HTML can't draw over it
+- Later: rotate handle, copy/paste between scenes, filters (chroma key, noise suppression), groups, right-click menu
 
 ### M3 — Supporters & the "Over and Out" ending ⭐
 - Supporters list editor inside OAO: add and remove names, tiers, "since", and a history of who left

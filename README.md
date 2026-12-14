@@ -43,3 +43,19 @@ against a fake host, so you can play with the design without OBS.
 
 OAO uses libobs, which is GPL-2.0, so OAO is **GPL-2.0-or-later** as well. OBS Studio is © the OBS Project and
 contributors.
+
+## Editing in the preview
+
+| Do | How |
+|---|---|
+| Select | Click a source in the preview (or in the Sources list) |
+| Move | Drag it. Shift: straight lines only |
+| Resize | Drag a handle. Corners keep proportions; Shift resizes freely |
+| Crop | Alt + drag a handle |
+| No snapping | Hold Ctrl while dragging |
+| Nudge | Arrow keys (Shift: 10 px) |
+| Cancel / deselect | Esc |
+| Remove | Delete |
+| Properties | Double-click |
+
+Locked sources can't be grabbed in the preview, so lock your background and click straight through it.

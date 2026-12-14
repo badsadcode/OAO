@@ -117,6 +117,10 @@ internal static partial class Obs
     [LibraryImport(Lib)] internal static partial void obs_sceneitem_get_info2(nint item, out ObsTransformInfo info);
     [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_info2(nint item, ref ObsTransformInfo info);
     [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_order_position(nint item, int position);
+    /// <summary>struct matrix4 (4 × vec4). libobs copies it with aligned SSE stores: <paramref name="matrix4"/> MUST be 16-byte aligned.</summary>
+    [LibraryImport(Lib)] internal static unsafe partial void obs_sceneitem_get_box_transform(nint item, float* matrix4);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_get_crop(nint item, out ObsCrop crop);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_crop(nint item, ref ObsCrop crop);
 
     [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_transition_start(nint transition, ObsTransitionMode mode, uint durationMs, nint dest);
     [LibraryImport(Lib)] internal static partial void obs_transition_set(nint transition, nint source);
@@ -211,6 +215,13 @@ internal static partial class Obs
     [LibraryImport(Lib)] internal static partial void gs_projection_pop();
     [LibraryImport(Lib)] internal static partial void gs_ortho(float left, float right, float top, float bottom, float znear, float zfar);
     [LibraryImport(Lib)] internal static partial void gs_set_viewport(int x, int y, int width, int height);
+    [LibraryImport(Lib)] internal static partial nint obs_get_base_effect(ObsBaseEffect effect);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint gs_effect_get_param_by_name(nint effect, string name);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool gs_effect_loop(nint effect, string technique);
+    [LibraryImport(Lib)] internal static unsafe partial void gs_effect_set_vec4(nint param, Vec4* value);
+    [LibraryImport(Lib)] internal static partial void gs_render_start([MarshalAs(UnmanagedType.U1)] bool newBuffer);
+    [LibraryImport(Lib)] internal static partial void gs_render_stop(GsDrawMode mode);
+    [LibraryImport(Lib)] internal static partial void gs_vertex2f(float x, float y);
 
     // ---- logging (util/base.h). The handler gets a printf format + va_list; see ObsLog.
     [LibraryImport(Lib)] internal static unsafe partial void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, nint, nint, void> handler, nint param);
@@ -259,6 +270,21 @@ internal struct Vec2(float x, float y)
 {
     public float X = x, Y = y;
 }
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct Vec4(float x, float y, float z, float w)
+{
+    public float X = x, Y = y, Z = z, W = w;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct ObsCrop
+{
+    public int Left, Top, Right, Bottom;
+}
+
+internal enum GsDrawMode { Points, Lines, LineStrip, Tris, TriStrip }
+internal enum ObsBaseEffect { Default, DefaultRect, Opaque, Solid }
 
 internal enum VideoFormat { None = 0, I420 = 1, NV12 = 2 }
 internal enum VideoColorspace { Default = 0, Cs601 = 1, Cs709 = 2, Srgb = 3 }

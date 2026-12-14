@@ -121,7 +121,38 @@ function fakeHost() {
     return s;
   };
   const emit = (m) => setTimeout(() => listener(structuredClone(m)), 20);
-  const emitState = () => emit(snapshot());
+  const emitState = () => { emit(snapshot()); setTimeout(drawPreview, 30); };
+
+  // ---- a stand-in for the native preview editor (M2b): boxes on the placeholder, click to select, drag to move.
+  // The real one is drawn by libobs and handles resize/crop/snapping; this only exercises the UI plumbing.
+  let sel = null; // item id selected in the "preview"
+  function drawPreview() {
+    const ph = document.getElementById('previewPlaceholder');
+    if (!ph) return;
+    const sc = sceneBy(current);
+    const r = ph.getBoundingClientRect();
+    const k = Math.min(r.width / 1920, r.height / 1080), ox = (r.width - 1920 * k) / 2, oy = (r.height - 1080 * k) / 2;
+    ph.querySelectorAll('.fake-box').forEach((b) => b.remove());
+    for (const it of [...sc.items].reverse()) {
+      if (!it.visible) continue;
+      const t = it.transform, b = document.createElement('div');
+      b.className = 'fake-box' + (it.id === sel ? ' sel' : '') + (it.locked ? ' locked' : '');
+      Object.assign(b.style, { left: ox + t.x * k + 'px', top: oy + t.y * k + 'px', width: t.width * k + 'px', height: t.height * k + 'px', transform: `rotate(${t.rotation}deg)` });
+      b.onmousedown = (e) => {
+        if (it.locked) return;
+        e.stopPropagation();
+        if (sel !== it.id) { sel = it.id; emit({ type: 'previewSelect', scene: current, id: it.id }); drawPreview(); }
+        const sx = e.clientX, sy = e.clientY, x0 = t.x, y0 = t.y;
+        const move = (ev) => { t.x = Math.round(x0 + (ev.clientX - sx) / k); t.y = Math.round(y0 + (ev.clientY - sy) / k); drawPreview(); };
+        const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); emitState(); };
+        addEventListener('mousemove', move); addEventListener('mouseup', up);
+      };
+      b.ondblclick = () => emit({ type: 'previewOpen', scene: current, id: it.id });
+      ph.append(b);
+    }
+    ph.onmousedown = () => { if (sel != null) { sel = null; emit({ type: 'previewSelect', scene: current, id: null }); drawPreview(); } };
+  }
+  addEventListener('resize', () => setTimeout(drawPreview, 50));
   const form = (srcUuid, scene, itemId, refresh = false) => {
     const src = sources.get(srcUuid);
     const props = (P[src.type] || (() => []))(src.settings).map((p) => ({ enabled: true, visible: true, ...p }));
@@ -160,7 +191,8 @@ function fakeHost() {
         case 'setVolume': ch(m.id).db = m.db; break;
         case 'setMuted': ch(m.id).muted = m.muted; emitState(); break;
 
-        case 'switchScene': current = m.uuid; emitState(); break;
+        case 'switchScene': current = m.uuid; sel = null; emitState(); break;
+        case 'selectItem': sel = m.scene === current ? m.id : null; drawPreview(); break;
         case 'addScene': scenes.push({ uuid: uuid(), name: unique(m.name), items: [] }); emitState(); break;
         case 'duplicateScene': { const sc = sceneBy(m.uuid); scenes.splice(scenes.indexOf(sc) + 1, 0, { ...structuredClone(sc), uuid: uuid(), name: unique(sc.name) }); emitState(); break; }
         case 'removeScene': {

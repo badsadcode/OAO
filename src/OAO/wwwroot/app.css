@@ -234,3 +234,10 @@ dialog.wide { width: min(44rem, 94vw); }
 .type-btn { display: flex; align-items: center; gap: .6rem; text-align: left; padding: .55rem .7rem; background: var(--bg); }
 .type-btn i[data-icon] { color: var(--accent); width: 1.4rem; height: 1.4rem; }
 .type-btn.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+
+/* Design mode only (fakehost.js): stand-in for the native preview editor. */
+.preview-placeholder { overflow: hidden; }
+.fake-box { position: absolute; transform-origin: 0 0; outline: 1px dashed color-mix(in srgb, #fff 35%, transparent); cursor: move; }
+.fake-box:hover { outline-color: #cfd6d2; }
+.fake-box.sel { outline: 1px solid #5cd19e; }
+.fake-box.locked { cursor: default; }

@@ -24,6 +24,7 @@ using JSON objects with a `type`. The UI never touches libobs directly.
 | `addSource` | `scene`, `sourceType`, `name` | Host answers with `state`, then the new source's `sourceForm`. |
 | `removeItem` | `scene`, `id` | Removes the item from that scene. |
 | `setItemVisible` / `setItemLocked` | `scene`, `id`, `visible` / `locked` | Eye and lock buttons in Sources. |
+| `selectItem` | `scene`, `id` (null = none) | The Sources selection changed; the preview draws it (M2b). Sent only on change. |
 | `moveItem` | `scene`, `id`, `index` (0 = top) | Drag to reorder sources (z-order). |
 | `setTransform` | `scene`, `id`, `x y w h rot` (canvas px, degrees) | Position & size fields. |
 | `quickTransform` | `scene`, `id`, `action`: `fit\|cover\|stretch\|center\|reset` | Quick buttons. |
@@ -44,6 +45,9 @@ using JSON objects with a `type`. The UI never touches libobs directly.
 | `log` | `lines: [{ level: error\|warning\|info, text }]` (batched every 250 ms) |
 | `sourceForm` | `form { uuid, name, type, kind, props [...], settings {...}, scene?, itemId?, refresh }`. `props` come from libobs's property API (see `SourceProperties.cs`): `{ name, label, type, enabled, visible, help?, … }` with type `bool int float text path list color color-alpha button font group editable-list frame-rate` |
 | `pathPicked` | `uuid`, `prop`, `path` |
+| `previewSelect` | `scene`, `id` (null = none) — the user clicked in the preview; the Sources list (and an open Properties drawer) follow |
+| `previewOpen` | `scene`, `id` — double-click in the preview: open Properties |
+| `previewDelete` | Delete pressed in the preview: the UI confirms and removes the selected item |
 | `toast` | `kind: ok\|error\|""`, `text`, `action?` (`openRecordFolder`) |
 
 The stream key never goes to the UI. Only `hasKey` does.
