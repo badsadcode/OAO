@@ -2,81 +2,120 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>OAO — Over and Out</title>
+<title>OAO Studio — Over and Out</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="logo">OAO</span><span class="tagline">Over and Out</span></div>
-  <div class="onair" id="onair" hidden><span class="dot"></span>LIVE <span id="liveTime">00:00:00</span></div>
-  <div class="rec-badge" id="recBadge" hidden><span class="dot"></span>REC <span id="recTime">00:00:00</span></div>
+<!-- Icons are filled in by app.js from its ICONS table: <i data-icon="name"></i> -->
+
+<header class="menubar">
+  <div class="brand"><span class="logo">OAO</span></div>
+  <div class="app-title">OAO Studio <span class="muted">(Over and Out)</span></div>
+  <nav class="menus" id="menus"></nav>
   <div class="spacer"></div>
-  <button class="ghost" id="btnLayout" title="Rearrange panels">▦ Layout</button>
-  <button class="ghost" id="btnTheme" title="Colours and size">◐ Theme</button>
-  <button class="ghost" id="btnSettings" title="Stream key, folders, quality">⚙ Settings</button>
+  <button class="account" id="btnAccount" title="YouTube sign-in arrives in M4" disabled><i data-icon="user"></i><span>Sign in</span></button>
+  <button class="icon-btn" id="btnGear" title="Settings"><i data-icon="gear"></i></button>
 </header>
 
-<div class="layout-bar" id="layoutBar" hidden>
-  <span>Drag a panel's title onto another panel to swap them.</span>
-  <label>Preset
-    <select id="layoutPreset">
-      <option value="classic">Classic</option>
-      <option value="focus">Focus (big preview)</option>
-      <option value="cockpit">Cockpit (controls left)</option>
-    </select>
-  </label>
-  <span class="toggles" id="panelToggles"></span>
-  <button id="layoutDone" class="primary">Done</button>
+<div class="editbar" id="editBar" hidden>
+  <i data-icon="grip"></i>
+  <span>Rearranging: drag a dock's title onto another dock to swap them. Drag the gaps between docks to resize.</span>
+  <div class="spacer"></div>
+  <button class="ghost" id="btnResetLayout">Reset layout</button>
+  <button class="primary" id="btnEditDone">Done</button>
 </div>
 
-<main class="grid" id="grid">
-  <section class="panel" data-panel="preview">
-    <h2 draggable="true">Preview</h2>
+<main class="workspace" id="workspace">
+  <div class="column" data-col="left"></div>
+  <div class="col-split" data-split="left"></div>
+  <div class="column center" data-col="center"></div>
+  <div class="col-split" data-split="right"></div>
+  <div class="column" data-col="right"></div>
+</main>
+
+<!-- Docks. app.js moves them into the columns according to the saved layout. -->
+<div id="dockPool" hidden>
+  <section class="dock" data-dock="scenes">
+    <header draggable="true"><i data-icon="layers"></i><h2>Scenes</h2>
+      <span class="actions">
+        <button class="icon-btn m2" title="Add scene (M2)" disabled><i data-icon="plus"></i></button>
+        <button class="icon-btn m2" title="Duplicate (M2)" disabled><i data-icon="copy"></i></button>
+        <button class="icon-btn m2" title="Delete (M2)" disabled><i data-icon="trash"></i></button>
+      </span>
+    </header>
+    <div class="body list" id="sceneList"></div>
+  </section>
+
+  <section class="dock" data-dock="sources">
+    <header draggable="true"><i data-icon="monitorList"></i><h2>Sources</h2>
+      <span class="actions">
+        <button class="icon-btn m2" title="Add source (M2)" disabled><i data-icon="plus"></i></button>
+        <button class="icon-btn m2" title="Duplicate (M2)" disabled><i data-icon="copy"></i></button>
+        <button class="icon-btn m2" title="Remove (M2)" disabled><i data-icon="trash"></i></button>
+      </span>
+    </header>
+    <div class="body list" id="sourceList"></div>
+  </section>
+
+  <section class="dock" data-dock="program">
+    <header draggable="true"><i data-icon="monitor"></i><h2>Program</h2>
+      <span class="actions">
+        <span class="rec-badge" id="recBadge" hidden><span class="dot"></span>REC <span id="recTime">00:00:00</span></span>
+        <span class="onair" id="onair" hidden><i data-icon="broadcast"></i>ON AIR</span>
+        <span class="timer" id="liveTime" hidden>00:00:00</span>
+      </span>
+    </header>
     <div class="body preview-body" id="previewBody">
-      <div class="preview-placeholder" id="previewPlaceholder">
-        <div class="ph-title">Preview</div>
-        <div class="ph-text" id="previewText">Starting the engine…</div>
-      </div>
+      <div class="preview-placeholder" id="previewPlaceholder"><div class="ph-text" id="previewText">Starting the engine…</div></div>
+    </div>
+    <div class="preview-toolbar">
+      <select id="previewScale" title="Preview scaling"><option>Fit</option></select>
+      <select id="canvasSize" title="Canvas size (change in Settings, M1)" disabled><option id="canvasOpt">1920 × 1080</option></select>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="btnSolo" title="Big preview (Esc to go back)"><i data-icon="expand"></i></button>
     </div>
   </section>
 
-  <section class="panel" data-panel="controls">
-    <h2 draggable="true">Controls</h2>
+  <section class="dock" data-dock="mixer">
+    <header draggable="true"><i data-icon="sliders"></i><h2>Audio Mixer</h2></header>
+    <div class="body mixer" id="mixer"></div>
+  </section>
+
+  <section class="dock" data-dock="chat">
+    <header draggable="true"><i data-icon="chat"></i><h2>Live Chat</h2>
+      <span class="actions"><button class="icon-btn" title="Chat options (M4)" disabled><i data-icon="more"></i></button></span>
+    </header>
+    <div class="body chat" id="chat"></div>
+    <form class="chat-send" id="chatForm">
+      <input id="chatInput" placeholder="Send a message…" autocomplete="off">
+      <button class="icon-btn" title="Send"><i data-icon="send"></i></button>
+    </form>
+  </section>
+
+  <section class="dock" data-dock="controls">
+    <header draggable="true"><i data-icon="play"></i><h2>Controls</h2></header>
     <div class="body controls">
-      <button class="big live" id="btnLive"><span class="ico">●</span><span class="lbl">Go Live</span></button>
-      <button class="big rec" id="btnRec"><span class="ico">■</span><span class="lbl">Record</span></button>
-      <button class="big oao" id="btnOao" title="End the stream and the recording">
-        <span class="ico">✦</span><span class="lbl">Over and Out</span>
-      </button>
+      <button class="ctl live" id="btnLive"><i data-icon="broadcast"></i><span class="lbl">Start Streaming</span></button>
+      <button class="ctl rec" id="btnRec"><i data-icon="record"></i><span class="lbl">Start Recording</span></button>
+      <button class="ctl" id="btnStudio" title="Studio Mode arrives with scenes in M2" disabled><i data-icon="monitor"></i><span class="lbl">Studio Mode</span></button>
+      <button class="ctl" id="btnSettings"><i data-icon="gear"></i><span class="lbl">Settings</span></button>
+      <button class="ctl oao" id="btnOao" title="End the stream and the recording"><i data-icon="sparkle"></i><span class="lbl">Over and Out</span></button>
       <p class="hint" id="keyHint" hidden>No stream key yet. Add it in <a href="#" data-open="settings">Settings</a>.</p>
     </div>
   </section>
+</div>
 
-  <section class="panel" data-panel="status">
-    <h2 draggable="true">Engine</h2>
-    <div class="body">
-      <dl class="facts">
-        <dt>State</dt><dd id="stEngine">…</dd>
-        <dt>Canvas</dt><dd id="stCanvas">–</dd>
-        <dt>Encoder</dt><dd id="stEncoder">picked on first start</dd>
-        <dt>Plugins</dt><dd id="stModules">–</dd>
-      </dl>
-      <p class="warn" id="stFailed" hidden></p>
-    </div>
-  </section>
+<footer class="statusbar">
+  <span class="stat" id="sbHealth" title="Stream health"><i data-icon="signal"></i><span>Offline</span></span>
+  <span class="stat" title="Upload bitrate"><i data-icon="arrowUp"></i><span id="sbKbps">0 kb/s</span></span>
+  <span class="stat" title="Frames dropped by the network"><span id="sbDropped">0 dropped frames</span></span>
+  <span class="stat" title="OAO's CPU use"><i data-icon="cpu"></i><span id="sbCpu">CPU –</span></span>
+  <span class="stat" title="Rendering FPS"><i data-icon="display"></i><span id="sbFps">– FPS</span></span>
+  <button class="stat theme-chip" id="sbTheme" title="Change theme"><i data-icon="leaf"></i><span id="sbThemeName">Evergreen</span></button>
+</footer>
 
-  <section class="panel" data-panel="log">
-    <h2 draggable="true">Log
-      <span class="h-actions">
-        <label class="chk"><input type="checkbox" id="logProblems"> problems only</label>
-        <button class="ghost small" id="btnLogFolder">Open log file</button>
-      </span>
-    </h2>
-    <div class="body log" id="log"></div>
-  </section>
-</main>
-
+<div class="menu-pop" id="menuPop" hidden></div>
 <div class="toasts" id="toasts"></div>
 
 <dialog id="dlgSettings">
@@ -84,23 +123,23 @@
     <h3>Settings</h3>
     <fieldset>
       <legend>YouTube</legend>
-      <label>Stream key <span class="muted" id="keyState"></span>
+      <label><span>Stream key <span class="muted" id="keyState"></span></span>
         <input type="password" id="setKey" autocomplete="off" placeholder="paste from YouTube Studio → Go live → Stream">
       </label>
       <label class="chk"><input type="checkbox" id="setClearKey"> forget the saved key</label>
-      <label>Server <input id="setServer" spellcheck="false"></label>
+      <label><span>Server</span><input id="setServer" spellcheck="false"></label>
     </fieldset>
     <fieldset>
       <legend>Quality <span class="muted">(after a restart)</span></legend>
       <div class="row">
-        <label>Bitrate (kbps) <input type="number" id="setBitrate" min="500" max="51000" step="500"></label>
-        <label>FPS <select id="setFps"><option>30</option><option>60</option></select></label>
+        <label><span>Bitrate (kbps)</span><input type="number" id="setBitrate" min="500" max="51000" step="500"></label>
+        <label><span>FPS</span><select id="setFps"><option>30</option><option>60</option></select></label>
       </div>
     </fieldset>
     <fieldset>
       <legend>Folders</legend>
-      <label>Recordings <input id="setRecord" spellcheck="false"></label>
-      <label>OBS Studio <span class="muted">(blank = find it automatically)</span>
+      <label><span>Recordings</span><input id="setRecord" spellcheck="false"></label>
+      <label><span>OBS Studio <span class="muted">(blank = find it automatically)</span></span>
         <input id="setObs" spellcheck="false" placeholder="C:\Program Files\obs-studio">
       </label>
     </fieldset>
@@ -116,9 +155,9 @@
   <form method="dialog">
     <h3>Theme</h3>
     <div class="swatches" id="themeSwatches"></div>
-    <label>Accent <input type="color" id="thAccent"></label>
-    <label>UI size <input type="range" id="thScale" min="85" max="130" step="5"> <span id="thScaleVal"></span></label>
-    <label>Roundness <input type="range" id="thRadius" min="0" max="18" step="1"></label>
+    <label><span>Accent</span><input type="color" id="thAccent"></label>
+    <label><span>UI size <span class="muted" id="thScaleVal"></span></span><input type="range" id="thScale" min="80" max="130" step="5"></label>
+    <label><span>Roundness</span><input type="range" id="thRadius" min="0" max="16" step="1"></label>
     <menu>
       <button id="thReset" type="button" class="ghost">Reset</button>
       <button value="ok" class="primary">Done</button>
@@ -126,6 +165,7 @@
   </form>
 </dialog>
 
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

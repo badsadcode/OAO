@@ -24,6 +24,9 @@ public sealed class MainWindow : Window
     private readonly ConcurrentQueue<(LogLevel Level, string Text)> _pendingLog = new();
     private readonly List<(LogLevel Level, string Text)> _recentLog = [];
     private readonly DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _meterTimer = new() { Interval = TimeSpan.FromMilliseconds(66) };
+    private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly StatsTracker _stats = new();
 
     private PreviewHost? _previewHost;
     private ObsPreview? _preview;
@@ -50,6 +53,8 @@ public sealed class MainWindow : Window
             if (level <= LogLevel.Info) _pendingLog.Enqueue((level, text));
         };
         _logTimer.Tick += (_, _) => FlushLog();
+        _meterTimer.Tick += (_, _) => PostMeters();
+        _statsTimer.Tick += (_, _) => PostStats();
         Loaded += async (_, _) => await InitWebAsync();
     }
 
@@ -95,6 +100,7 @@ public sealed class MainWindow : Window
                     PostState();
                     Post(new { type = "log", lines = _recentLog.Select(l => new { level = l.Level.ToString().ToLowerInvariant(), text = l.Text }) });
                     _logTimer.Start();
+                    if (_engine != null) { _meterTimer.Start(); _statsTimer.Start(); }
                     break;
                 case "previewRect":
                     PlacePreview(msg);
@@ -117,6 +123,20 @@ public sealed class MainWindow : Window
                     _engine?.StopStreaming();
                     _engine?.StopRecording();
                     break;
+                case "setVolume":
+                    if (Channel(msg) is { } vc) vc.VolumeDb = Math.Clamp((float?)msg["db"] ?? 0f, -100f, 20f);
+                    break;
+                case "setMuted":
+                    if (Channel(msg) is { } mc) { mc.Muted = (bool?)msg["muted"] ?? false; PostState(); }
+                    break;
+                case "setItemVisible":
+                    _engine?.SetItemVisible((int?)msg["id"] ?? -1, (bool?)msg["visible"] ?? true);
+                    PostState();
+                    break;
+                case "setItemLocked":
+                    _engine?.SetItemLocked((int?)msg["id"] ?? -1, (bool?)msg["locked"] ?? false);
+                    PostState();
+                    break;
                 case "saveSettings":
                     SaveSettings(msg["settings"]?.AsObject());
                     break;
@@ -130,6 +150,9 @@ public sealed class MainWindow : Window
                 case "openRecordFolder":
                     Directory.CreateDirectory(_settings.RecordFolder);
                     Process.Start("explorer.exe", _lastRecording != null && File.Exists(_lastRecording) ? $"/select,\"{_lastRecording}\"" : $"\"{_settings.RecordFolder}\"");
+                    break;
+                case "exit":
+                    Close();
                     break;
                 case "restart":
                     Process.Start(Environment.ProcessPath!);
@@ -162,6 +185,8 @@ public sealed class MainWindow : Window
             failed = _engine?.MissingOrFailedModules,
             canvas = _engine == null ? null : $"{_engine.Video.BaseWidth}×{_engine.Video.BaseHeight} @ {_engine.Video.Fps}",
         },
+        scenes = _engine?.Scenes ?? [],
+        audio = _engine?.AudioChannels.Select(a => new { id = a.Id, name = a.Name, kind = a.Kind.ToString().ToLowerInvariant(), db = Finite(a.VolumeDb), muted = a.Muted }),
         streaming = _engine?.IsStreaming ?? false,
         recording = _engine?.IsRecording ?? false,
         settings = new
@@ -176,6 +201,23 @@ public sealed class MainWindow : Window
         ui = _settings.Ui,
         logFile = _log.Path,
     });
+
+    private AudioChannel? Channel(JsonObject m) => _engine?.AudioChannels.FirstOrDefault(a => a.Id == (string?)m["id"]);
+
+    /// <summary>JSON can't carry −∞; the UI treats anything at or below −100 dB as silence.</summary>
+    private static double Finite(float db) => float.IsFinite(db) ? Math.Round(db, 1) : -100;
+
+    private void PostMeters()
+    {
+        if (_engine == null) return;
+        Post(new { type = "meters", levels = _engine.AudioChannels.Select(a => { var (l, r) = a.Peak; return new { id = a.Id, l = Finite(l), r = Finite(r) }; }) });
+    }
+
+    private void PostStats()
+    {
+        if (_engine == null) return;
+        Post(new { type = "stats", stats = _stats.Next(_engine.GetStats(), _engine.IsStreaming) });
+    }
 
     private void SaveSettings(JsonObject? s)
     {
@@ -275,6 +317,8 @@ public sealed class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _logTimer.Stop();
+        _meterTimer.Stop();
+        _statsTimer.Stop();
         _preview?.Dispose();
         _engine?.Dispose();
         _previewHost?.Dispose();

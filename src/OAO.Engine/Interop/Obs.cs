@@ -55,6 +55,32 @@ internal static partial class Obs
     [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_bounds(nint item, ref Vec2 bounds);
     [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_pos(nint item, ref Vec2 pos);
 
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_sceneitem_set_visible(nint item, [MarshalAs(UnmanagedType.U1)] bool visible);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_sceneitem_visible(nint item);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_sceneitem_set_locked(nint item, [MarshalAs(UnmanagedType.U1)] bool locked);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_sceneitem_locked(nint item);
+
+    // ---- audio: volume, mute, meters (obs-audio-controls.h). Volmeter values arrive in dB.
+    [LibraryImport(Lib)] internal static partial void obs_source_set_volume(nint source, float mul);
+    [LibraryImport(Lib)] internal static partial float obs_source_get_volume(nint source);
+    [LibraryImport(Lib)] internal static partial void obs_source_set_muted(nint source, [MarshalAs(UnmanagedType.U1)] bool muted);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_source_muted(nint source);
+    [LibraryImport(Lib)] internal static partial nint obs_volmeter_create(ObsFaderType type);
+    [LibraryImport(Lib)] internal static partial void obs_volmeter_destroy(nint volmeter);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_volmeter_attach_source(nint volmeter, nint source);
+    [LibraryImport(Lib)] internal static unsafe partial void obs_volmeter_add_callback(nint volmeter, delegate* unmanaged[Cdecl]<nint, float*, float*, float*, void> callback, nint param);
+    [LibraryImport(Lib)] internal static unsafe partial void obs_volmeter_remove_callback(nint volmeter, delegate* unmanaged[Cdecl]<nint, float*, float*, float*, void> callback, nint param);
+
+    // ---- stats
+    [LibraryImport(Lib)] internal static partial double obs_get_active_fps();
+    [LibraryImport(Lib)] internal static partial ulong obs_get_average_frame_time_ns();
+    [LibraryImport(Lib)] internal static partial uint obs_get_total_frames();
+    [LibraryImport(Lib)] internal static partial uint obs_get_lagged_frames();
+    [LibraryImport(Lib)] internal static partial ulong obs_output_get_total_bytes(nint output);
+    [LibraryImport(Lib)] internal static partial int obs_output_get_frames_dropped(nint output);
+    [LibraryImport(Lib)] internal static partial int obs_output_get_total_frames(nint output);
+    [LibraryImport(Lib)] internal static partial float obs_output_get_congestion(nint output);
+
     // ---- encoders, services, outputs
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_video_encoder_create(string id, string name, nint settings, nint hotkeyData);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_audio_encoder_create(string id, string name, nint settings, nuint mixerIdx, nint hotkeyData);
@@ -155,4 +181,5 @@ internal enum ObsScaleType { Disable = 0, Point = 1, Bicubic = 2, Bilinear = 3, 
 internal enum SpeakerLayout { Unknown = 0, Mono = 1, Stereo = 2 }
 internal enum GsColorFormat { Unknown = 0, BGRA = 5 }
 internal enum GsZStencilFormat { None = 0 }
+internal enum ObsFaderType { Cubic = 0, Iec = 1, Log = 2 }
 internal enum ObsBoundsType { None = 0, Stretch = 1, ScaleInner = 2 }

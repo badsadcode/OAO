@@ -16,6 +16,13 @@ public sealed record StreamTarget(string Key, string Server = StreamTarget.YouTu
 
 public enum OutputKind { Stream, Recording }
 
+public sealed record SceneItemInfo(int Id, string Name, string Kind, bool Visible, bool Locked);
+public sealed record SceneInfo(string Name, bool Active, IReadOnlyList<SceneItemInfo> Items);
+
+/// <summary>A snapshot of engine health. Stream fields are 0 when not streaming.</summary>
+public sealed record EngineStats(double Fps, double FrameTimeMs, uint RenderLagged, uint RenderTotal,
+    int StreamDropped, int StreamTotal, ulong StreamBytes, float Congestion);
+
 /// <summary>What happened to an output. <see cref="Error"/> is null on a normal stop.</summary>
 public sealed record OutputState(OutputKind Kind, bool Active, string? Error = null);
 
@@ -149,15 +156,54 @@ public sealed unsafe class ObsEngine : IDisposable
             Obs.obs_sceneitem_set_pos(item, ref origin);
             Obs.obs_sceneitem_set_bounds_type(item, ObsBoundsType.ScaleInner);
             Obs.obs_sceneitem_set_bounds(item, ref bounds);
+            _items.Add(new Item(_items.Count + 1, "Display", "display", item));
         }
 
         Obs.obs_set_output_source(0, Obs.obs_scene_get_source(_scene));
         // Channels 1 and 3 are where OBS itself puts desktop audio and the mic; we follow its convention.
         var desktop = CreateSource("wasapi_output_capture", "Desktop Audio", s => Obs.obs_data_set_string(s, "device_id", "default"));
-        if (desktop != 0) Obs.obs_set_output_source(1, desktop);
+        if (desktop != 0)
+        {
+            Obs.obs_set_output_source(1, desktop);
+            _audio.Add(new AudioChannel("desktop", "Desktop Audio", AudioKind.Desktop, desktop));
+        }
         var mic = CreateSource("wasapi_input_capture", "Mic", s => Obs.obs_data_set_string(s, "device_id", "default"));
-        if (mic != 0) Obs.obs_set_output_source(3, mic);
+        if (mic != 0)
+        {
+            Obs.obs_set_output_source(3, mic);
+            _audio.Add(new AudioChannel("mic", "Mic / Aux", AudioKind.Mic, mic));
+        }
     }
+
+    // ------------------------------------------------------------------ scene info (read by the UI)
+
+    private sealed record Item(int Id, string Name, string Kind, nint Handle);
+    private readonly List<Item> _items = [];
+    private readonly List<AudioChannel> _audio = [];
+
+    public IReadOnlyList<AudioChannel> AudioChannels => _audio;
+
+    /// <summary>The scenes and their items, as the UI shows them. M0 has exactly one scene.</summary>
+    public IReadOnlyList<SceneInfo> Scenes => _scene == 0 ? [] :
+    [
+        new SceneInfo("Main", true, _items.Select(i => new SceneItemInfo(i.Id, i.Name, i.Kind,
+            Obs.obs_sceneitem_visible(i.Handle), Obs.obs_sceneitem_locked(i.Handle))).Reverse().ToList()),
+    ];
+
+    public bool SetItemVisible(int id, bool visible) => _items.Find(i => i.Id == id) is { } i && Obs.obs_sceneitem_set_visible(i.Handle, visible);
+    public bool SetItemLocked(int id, bool locked) => _items.Find(i => i.Id == id) is { } i && Obs.obs_sceneitem_set_locked(i.Handle, locked);
+
+    // ------------------------------------------------------------------ stats
+
+    public EngineStats GetStats() => new(
+        Obs.obs_get_active_fps(),
+        Obs.obs_get_average_frame_time_ns() / 1_000_000.0,
+        Obs.obs_get_lagged_frames(),
+        Obs.obs_get_total_frames(),
+        _stream.Handle == 0 ? 0 : Obs.obs_output_get_frames_dropped(_stream.Handle),
+        _stream.Handle == 0 ? 0 : Obs.obs_output_get_total_frames(_stream.Handle),
+        _stream.Handle == 0 ? 0 : Obs.obs_output_get_total_bytes(_stream.Handle),
+        _stream.Handle == 0 || !IsStreaming ? 0 : Obs.obs_output_get_congestion(_stream.Handle));
 
     private nint CreateSource(string id, string name, Action<nint>? configure = null)
     {
@@ -374,6 +420,7 @@ public sealed unsafe class ObsEngine : IDisposable
         if (_videoEncoder != 0) Obs.obs_encoder_release(_videoEncoder);
         if (_audioEncoder != 0) Obs.obs_encoder_release(_audioEncoder);
         for (uint ch = 0; ch < 6; ch++) Obs.obs_set_output_source(ch, 0);
+        foreach (var a in _audio) a.Dispose();
         foreach (var s in _sources) Obs.obs_source_release(s);
         if (_scene != 0) Obs.obs_scene_release(_scene);
         Obs.obs_shutdown();

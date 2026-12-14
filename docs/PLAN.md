@@ -54,7 +54,11 @@ like.
 - [x] Live preview inside the window, letterboxed
 - [x] Record to `.mkv` (Videos\OAO)
 - [x] Go live on YouTube with a stream key (NVENC, else x264; AAC 160k)
-- [x] UI: panels, 4 themes + accent + UI size, layout presets, drag-to-swap panels, hide panels
+- [x] UI v2 (from Tom's mockup): OBS-style studio with menu bar, Scenes, Sources, Program, Audio Mixer,
+      Live Chat, Controls, status bar; resizable and rearrangeable docks; themes (Evergreen default)
+- [x] Real audio mixer for the starter scene: volume, mute, live peak meters
+- [x] Status bar: stream health, upload kb/s, dropped frames, CPU, FPS
+- [x] Source eye/lock buttons are real
 - [x] Settings, toasts, log panel, log file
 - [ ] **Tom runs it.** We fix whatever the first real run reveals (there will be something)
 
