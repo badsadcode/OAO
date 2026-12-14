@@ -16,8 +16,6 @@ public sealed record StreamTarget(string Key, string Server = StreamTarget.YouTu
 
 public enum OutputKind { Stream, Recording }
 
-public sealed record SceneItemInfo(int Id, string Name, string Kind, bool Visible, bool Locked);
-public sealed record SceneInfo(string Name, bool Active, IReadOnlyList<SceneItemInfo> Items);
 
 /// <summary>A snapshot of engine health. Stream fields are 0 when not streaming.</summary>
 public sealed record EngineStats(double Fps, double FrameTimeMs, uint RenderLagged, uint RenderTotal,
@@ -32,7 +30,7 @@ public sealed record OutputState(OutputKind Kind, bool Active, string? Error = n
 /// Threading: call everything from one thread (the UI thread is fine). <see cref="OutputChanged"/> is raised on
 /// libobs's threads; marshal to the UI yourself.
 /// </summary>
-public sealed unsafe class ObsEngine : IDisposable
+public sealed unsafe partial class ObsEngine : IDisposable
 {
     private static ObsEngine? _instance;
 
@@ -46,7 +44,7 @@ public sealed unsafe class ObsEngine : IDisposable
 
     private readonly List<string> _loaded = [], _failed = [];
     private readonly List<nint> _sources = [];
-    private nint _scene, _videoEncoder, _audioEncoder, _service;
+    private nint _videoEncoder, _audioEncoder, _service;
     private readonly OutputSlot _stream, _record;
     private bool _disposed;
 
@@ -139,35 +137,25 @@ public sealed unsafe class ObsEngine : IDisposable
         if (_failed.Count > 0) ObsLog.Write(LogLevel.Warning, $"[OAO] modules missing/failed: {string.Join(", ", _failed)}");
     }
 
-    // ------------------------------------------------------------------ scenes (M0: one hard-coded starter scene)
+    // ------------------------------------------------------------------ global audio (desktop + mic)
 
-    /// <summary>Main display, desktop audio and default mic. Real scene building arrives in M2.</summary>
-    public void BuildStarterScene()
+    private readonly List<AudioChannel> _audio = [];
+    public IReadOnlyList<AudioChannel> AudioChannels => _audio;
+
+    /// <summary>
+    /// Desktop audio and the default mic, on output channels 1 and 3 like OBS. They're private sources: not part of
+    /// the scene collection, recreated at every start. Their volume/mute are saved with the collection.
+    /// </summary>
+    public void CreateGlobalAudio()
     {
-        if (_scene != 0) return;
-        _scene = Obs.obs_scene_create("Main");
-
-        var display = CreateSource("monitor_capture", "Display", s => Obs.obs_data_set_bool(s, "capture_cursor", true));
-        if (display != 0)
-        {
-            var item = Obs.obs_scene_add(_scene, display);
-            var bounds = new Vec2(Video.BaseWidth, Video.BaseHeight);
-            var origin = new Vec2(0, 0);
-            Obs.obs_sceneitem_set_pos(item, ref origin);
-            Obs.obs_sceneitem_set_bounds_type(item, ObsBoundsType.ScaleInner);
-            Obs.obs_sceneitem_set_bounds(item, ref bounds);
-            _items.Add(new Item(_items.Count + 1, "Display", "display", item));
-        }
-
-        Obs.obs_set_output_source(0, Obs.obs_scene_get_source(_scene));
-        // Channels 1 and 3 are where OBS itself puts desktop audio and the mic; we follow its convention.
-        var desktop = CreateSource("wasapi_output_capture", "Desktop Audio", s => Obs.obs_data_set_string(s, "device_id", "default"));
+        if (_audio.Count > 0) return;
+        var desktop = CreatePrivateSource("wasapi_output_capture", "Desktop Audio", s => Obs.obs_data_set_string(s, "device_id", "default"));
         if (desktop != 0)
         {
             Obs.obs_set_output_source(1, desktop);
             _audio.Add(new AudioChannel("desktop", "Desktop Audio", AudioKind.Desktop, desktop));
         }
-        var mic = CreateSource("wasapi_input_capture", "Mic", s => Obs.obs_data_set_string(s, "device_id", "default"));
+        var mic = CreatePrivateSource("wasapi_input_capture", "Mic/Aux", s => Obs.obs_data_set_string(s, "device_id", "default"));
         if (mic != 0)
         {
             Obs.obs_set_output_source(3, mic);
@@ -175,23 +163,19 @@ public sealed unsafe class ObsEngine : IDisposable
         }
     }
 
-    // ------------------------------------------------------------------ scene info (read by the UI)
-
-    private sealed record Item(int Id, string Name, string Kind, nint Handle);
-    private readonly List<Item> _items = [];
-    private readonly List<AudioChannel> _audio = [];
-
-    public IReadOnlyList<AudioChannel> AudioChannels => _audio;
-
-    /// <summary>The scenes and their items, as the UI shows them. M0 has exactly one scene.</summary>
-    public IReadOnlyList<SceneInfo> Scenes => _scene == 0 ? [] :
-    [
-        new SceneInfo("Main", true, _items.Select(i => new SceneItemInfo(i.Id, i.Name, i.Kind,
-            Obs.obs_sceneitem_visible(i.Handle), Obs.obs_sceneitem_locked(i.Handle))).Reverse().ToList()),
-    ];
-
-    public bool SetItemVisible(int id, bool visible) => _items.Find(i => i.Id == id) is { } i && Obs.obs_sceneitem_set_visible(i.Handle, visible);
-    public bool SetItemLocked(int id, bool locked) => _items.Find(i => i.Id == id) is { } i && Obs.obs_sceneitem_set_locked(i.Handle, locked);
+    private nint CreatePrivateSource(string id, string name, Action<nint>? configure = null)
+    {
+        var settings = Obs.obs_data_create();
+        try
+        {
+            configure?.Invoke(settings);
+            var src = Obs.obs_source_create_private(id, name, settings);
+            if (src == 0) ObsLog.Write(LogLevel.Warning, $"[OAO] couldn't create source '{name}' ({id}). Is its plugin loaded?");
+            else _sources.Add(src);
+            return src;
+        }
+        finally { Obs.obs_data_release(settings); }
+    }
 
     // ------------------------------------------------------------------ stats
 
@@ -422,7 +406,7 @@ public sealed unsafe class ObsEngine : IDisposable
         for (uint ch = 0; ch < 6; ch++) Obs.obs_set_output_source(ch, 0);
         foreach (var a in _audio) a.Dispose();
         foreach (var s in _sources) Obs.obs_source_release(s);
-        if (_scene != 0) Obs.obs_scene_release(_scene);
+        DisposeScenes();
         Obs.obs_shutdown();
         _instance = null;
     }

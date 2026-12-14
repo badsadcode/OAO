@@ -69,11 +69,16 @@ like.
 - Stream health: dropped frames, bitrate, CPU, render lag
 
 ### M2 — Scene & overlay builder ⭐
-- Scenes list (add, rename, duplicate, order), switch with transitions
-- Sources list per scene with visibility, lock and z-order
-- **Edit in the preview**: select, drag, resize, crop, snapping and guides (drawn by libobs, like OBS)
-- Source library: image, text, colour, browser (URL/HTML), media, display, window, game, webcam
-- Save and load scene collections (our own JSON, versioned)
+**M2a — scenes and sources ✅ code written, ⏳ first run on Tom's PC**
+- [x] Scenes list: add, rename (double-click), duplicate, delete, drag to reorder; switch with a fade (cut / 0.3 / 0.6 / 1 s)
+- [x] Sources list per scene: add any installed source type, rename, remove, visibility, lock, drag for z-order
+- [x] Properties drawer: position/size/rotation numbers, quick Fit / Fill / Stretch / Center / Reset, and a settings
+      form generated from libobs's own property descriptions (so every source type works, including plugins)
+- [x] Save and load the scene collection (`%APPDATA%\OAO\scenes.json`, libobs's format + our `oao` block, autosaved)
+
+**M2b — edit in the preview (next)**
+- Select, drag, resize and crop sources directly in the preview, with snapping and guides (drawn by libobs, like OBS)
+- Probably also: copy/paste sources between scenes, filters (chroma key, noise suppression), source groups
 
 ### M3 — Supporters & the "Over and Out" ending ⭐
 - Supporters list editor inside OAO: add and remove names, tiers, "since", and a history of who left
@@ -83,9 +88,15 @@ like.
   (with a cancel window, in case you change your mind)
 
 ### M4 — YouTube integration
-- Sign in with Google (OAuth, installed-app flow); get the stream key automatically
-- Set title, description, category and thumbnail before going live; schedule streams
-- Live chat panel (careful with API quota), and chat on stream as an overlay
+**M4a — stats with an API key (read-only, public data)**
+- Stats dock: concurrent viewers (now + a graph over the stream), likes, subscriber count, peak viewers, stream length
+- Polls `videos.list` (liveStreamingDetails) about every 30 s; costs ~1 quota unit per call, so it's cheap
+- The key is stored encrypted in Settings (DPAPI, like the stream key), never committed, never shown in the UI
+
+**M4b — signed in (OAuth, installed-app flow)**
+- Get the stream key automatically; set title, description, category and thumbnail; schedule streams
+- Live chat panel (liveChatMessages.streamList, 5 units per call: careful with quota) and chat on stream as an overlay
+- Chat activity stats (messages per minute, unique chatters, new members / Super Chats), YouTube's own stream health
 
 ### M5 — Make it mine (customization, round two)
 - Free-form dockable panels (split, tab, float onto a second monitor)

@@ -292,7 +292,7 @@ function reportPreview() {
   const body = $('previewBody');
   const r = body.getBoundingClientRect();
   const inPool = !!body.closest('#dockPool');
-  const covered = !!document.querySelector('dialog[open]') || !!openMenu || editing;
+  const covered = !!document.querySelector('dialog[open]') || !!openMenu || editing || floatingOver(r);
   const visible = !!(state && state.engine.running) && !covered && !inPool && r.width > 0 && r.height > 0;
   const msg = { type: 'previewRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio, visible };
   const key = JSON.stringify(msg);
@@ -302,6 +302,15 @@ function reportPreview() {
 }
 new ResizeObserver(() => reportPreview()).observe($('previewBody'));
 window.addEventListener('resize', () => requestAnimationFrame(reportPreview));
+
+/** True when a floating panel (e.g. the Properties drawer) overlaps the preview rectangle. */
+function floatingOver(r) {
+  for (const f of document.querySelectorAll('.floating:not([hidden])')) {
+    const b = f.getBoundingClientRect();
+    if (b.right > r.left + 1 && b.left < r.right - 1 && b.bottom > r.top + 1 && b.top < r.bottom - 1) return true;
+  }
+  return false;
+}
 
 function showDialog(id) { $(id).showModal(); reportPreview(); }
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => requestAnimationFrame(reportPreview));
@@ -318,41 +327,7 @@ function updatePreviewPlaceholder() {
   $('previewPlaceholder').style.background = art && art.art ? art.art : '';
 }
 
-// ------------------------------------------------------------------ scenes & sources
-
-const SOURCE_ICONS = { display: 'monitor', window: 'monitor', game: 'gamepad', image: 'image', text: 'text', browser: 'globe', overlay: 'layers', alerts: 'bell', camera: 'camera', media: 'play' };
-
-function renderScenes() {
-  const list = $('sceneList');
-  const scenes = (state && state.scenes) || [];
-  if (!scenes.length) { list.replaceChildren(el('div', 'empty', state && state.engine.running ? 'No scenes yet.' : 'Scenes appear when the engine is running.')); return; }
-  list.replaceChildren(...scenes.map((s) => {
-    const row = el('div', 'row-item' + (s.active ? ' active' : ''));
-    const th = el('div', 'thumb');
-    if (s.art) th.style.background = s.art; else th.append(icon('layers'));
-    row.append(th, el('span', 'scene-name', s.name));
-    row.title = host.fake ? '' : 'Switching and editing scenes arrives in M2';
-    return row;
-  }));
-
-  const active = scenes.find((s) => s.active) || scenes[0];
-  const items = active.items || [];
-  const src = $('sourceList');
-  if (!items.length) { src.replaceChildren(el('div', 'empty', 'This scene has no sources.')); return; }
-  src.replaceChildren(...items.map((it) => {
-    const row = el('div', 'row-item source-row' + (it.visible ? '' : ' off'));
-    const eye = el('button', 'icon-btn' + (it.visible ? ' on' : ''));
-    eye.title = it.visible ? 'Hide' : 'Show';
-    eye.append(icon(it.visible ? 'eye' : 'eyeOff'));
-    eye.onclick = () => host.send({ type: 'setItemVisible', id: it.id, visible: !it.visible });
-    const lock = el('button', 'icon-btn' + (it.locked ? ' on' : ''));
-    lock.title = it.locked ? 'Unlock' : 'Lock';
-    lock.append(icon(it.locked ? 'lock' : 'unlock'));
-    lock.onclick = () => host.send({ type: 'setItemLocked', id: it.id, locked: !it.locked });
-    row.append(icon(SOURCE_ICONS[it.kind] || 'layers'), el('span', 'name', it.name), eye, lock);
-    return row;
-  }));
-}
+// Scenes, sources and the properties panel live in scenes.js.
 
 // ------------------------------------------------------------------ audio mixer
 
@@ -494,6 +469,7 @@ function render() {
   if (s.engine.canvas) $('canvasOpt').textContent = s.engine.canvas.split(' @')[0].replace('×', ' × ');
 
   renderScenes();
+  if (form) renderTransform();
   renderMixer();
   renderChat(s.chat);
   updatePreviewPlaceholder();
@@ -565,6 +541,8 @@ host.on((m) => {
     case 'meters': updateMeters(m.levels || []); break;
     case 'stats': renderStats(m.stats); break;
     case 'toast': toast(m.text, m.kind, m.action); break;
+    case 'sourceForm': onSourceForm(m.form); break;
+    case 'pathPicked': onPathPicked(m); break;
     case 'log': for (const l of m.lines || []) if (l.level === 'error') console.error(l.text); break;
   }
 });
@@ -572,78 +550,4 @@ host.on((m) => {
 window.fillIcons();
 applyTheme();
 applyLayout();
-host.send({ type: 'ready' });
-
-// ------------------------------------------------------------------ fake host (browser-only design mode)
-
-function fakeHost() {
-  let listener = () => {};
-  const art = (a, b, c) => `linear-gradient(180deg, ${a} 0%, ${b} 55%, ${c} 100%)`;
-  const s = {
-    type: 'state',
-    engine: { running: true, error: null, encoder: 'obs_nvenc_h264_tex', modules: ['win-capture', 'win-wasapi', 'obs-ffmpeg', 'obs-nvenc'], failed: [], canvas: '1920×1080 @ 60' },
-    scenes: [
-      { name: 'Starting Soon', active: false, art: art('#6a7fb5', '#c99ab4', '#2f3c5c'), items: [] },
-      { name: 'Gameplay', active: true, art: art('#e6b36a', '#5d7a4a', '#24321f'), items: [
-        { id: 4, name: 'Overlay', kind: 'overlay', visible: true, locked: false },
-        { id: 3, name: 'Alerts', kind: 'alerts', visible: true, locked: false },
-        { id: 2, name: 'Game Capture', kind: 'game', visible: true, locked: false },
-        { id: 1, name: 'Background', kind: 'image', visible: true, locked: false },
-      ] },
-      { name: 'Just Chatting', active: false, art: art('#5a3a24', '#c0703a', '#2a1a12'), items: [] },
-      { name: 'Be Right Back', active: false, art: art('#9fb2c8', '#c9b3b6', '#55657a'), items: [] },
-      { name: 'Ending', active: false, art: art('#b44a5a', '#e7905e', '#3a2a4a'), items: [] },
-    ],
-    audio: [
-      { id: 'mic', name: 'Mic / Aux', kind: 'mic', db: -6.4, muted: false },
-      { id: 'game', name: 'Game Audio', kind: 'game', db: -12.8, muted: false },
-      { id: 'music', name: 'Music', kind: 'music', db: -24, muted: false },
-    ],
-    chat: [
-      { time: '19:20', who: 'PineRider', text: 'This road trip looks amazing!' },
-      { time: '19:21', who: 'fjordfox', text: 'That station wagon is such a vibe 🚗' },
-      { time: '19:22', who: 'WaveWolf', text: 'Love the lighting in this forest.' },
-      { time: '19:23', who: 'RetroDrive84', text: 'Is that a Polski Fiat? Looks great!' },
-      { time: '19:25', who: 'mazurvibes', text: 'Those little villages look so real.' },
-      { time: '19:26', who: 'fjordfox', text: 'How is the car handling?' },
-    ],
-    streaming: true, recording: false, liveForMs: (1 * 3600 + 24 * 60 + 8) * 1000,
-    settings: { server: 'rtmps://a.rtmps.youtube.com:443/live2', hasKey: true, recordFolder: 'C:\\Users\\You\\Videos\\OAO', bitrate: 6000, fps: 60, obsPath: null },
-    ui: JSON.parse(localStorage.getItem('oao.ui') || 'null'),
-  };
-  const emit = (m) => setTimeout(() => listener(structuredClone(m)), 20);
-  const t0 = performance.now();
-  setInterval(() => {
-    const t = (performance.now() - t0) / 1000;
-    emit({ type: 'meters', levels: s.audio.map((a, i) => {
-      if (a.muted) return { id: a.id, l: -100, r: -100 };
-      const base = a.db - 8 + Math.sin(t * (2 + i)) * 6 + Math.random() * 5;
-      return { id: a.id, l: base, r: base - Math.random() * 3 };
-    }) });
-  }, 66);
-  setInterval(() => emit({ type: 'stats', stats: { health: s.streaming ? 'excellent' : 'offline', kbps: s.streaming ? 5900 + Math.random() * 200 : 0, dropped: 0, cpu: 3.5 + Math.random() * 1.5, fps: 60 } }), 1000);
-  console.info('OAO: no host found, running against the fake host (design mode).');
-  return {
-    fake: true,
-    on: (fn) => { listener = fn; },
-    send: (m) => {
-      const ch = (id) => s.audio.find((a) => a.id === id);
-      const item = (id) => s.scenes.find((x) => x.active).items.find((i) => i.id === id);
-      switch (m.type) {
-        case 'ready': emit(s); break;
-        case 'goLive': s.streaming = true; s.liveForMs = 0; emit(s); break;
-        case 'stopStream': s.streaming = false; emit(s); break;
-        case 'startRecording': s.recording = true; emit(s); break;
-        case 'stopRecording': s.recording = false; emit(s); emit({ type: 'toast', kind: 'ok', text: 'Saved OAO 2026-12-14 10-00-00.mkv', action: 'openRecordFolder' }); break;
-        case 'overAndOut': s.streaming = false; s.recording = false; emit(s); break;
-        case 'setVolume': ch(m.id).db = m.db; break;
-        case 'setMuted': ch(m.id).muted = m.muted; emit(s); break;
-        case 'setItemVisible': item(m.id).visible = m.visible; emit(s); break;
-        case 'setItemLocked': item(m.id).locked = m.locked; emit(s); break;
-        case 'chatSend': s.chat.push({ time: new Date().toTimeString().slice(0, 5), who: 'You', text: m.text }); emit(s); break;
-        case 'saveSettings': if (m.settings.streamKey) s.settings.hasKey = true; if (m.settings.clearKey) s.settings.hasKey = false; emit(s); emit({ type: 'toast', kind: 'ok', text: 'Saved.' }); break;
-        case 'saveUi': localStorage.setItem('oao.ui', JSON.stringify(m.ui)); break;
-      }
-    },
-  };
-}
+// Started from scenes.js (the last script), so every handler exists before the host answers.

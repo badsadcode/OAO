@@ -54,6 +54,7 @@ public sealed class MainWindow : Window
         };
         _logTimer.Tick += (_, _) => FlushLog();
         _meterTimer.Tick += (_, _) => PostMeters();
+        _saveTimer.Tick += (_, _) => SaveScenes();
         _statsTimer.Tick += (_, _) => PostStats();
         Loaded += async (_, _) => await InitWebAsync();
     }
@@ -124,18 +125,83 @@ public sealed class MainWindow : Window
                     _engine?.StopRecording();
                     break;
                 case "setVolume":
-                    if (Channel(msg) is { } vc) vc.VolumeDb = Math.Clamp((float?)msg["db"] ?? 0f, -100f, 20f);
+                    if (Channel(msg) is { } vc) { var db = Math.Clamp((float?)msg["db"] ?? 0f, -100f, 20f); vc.VolumeDb = db <= -100 ? float.NegativeInfinity : db; _saveTimer.Stop(); _saveTimer.Start(); }
                     break;
                 case "setMuted":
-                    if (Channel(msg) is { } mc) { mc.Muted = (bool?)msg["muted"] ?? false; PostState(); }
+                    if (Channel(msg) is { } mc) { mc.Muted = (bool?)msg["muted"] ?? false; SceneChanged(); }
+                    break;
+                // ---- scenes (M2)
+                case "switchScene":
+                    if (_engine?.SwitchScene(Str(msg, "uuid")) == true) SceneChanged();
+                    break;
+                case "addScene":
+                    _engine?.CreateScene(Str(msg, "name") is { Length: > 0 } sn ? sn : "Scene");
+                    SceneChanged();
+                    break;
+                case "duplicateScene":
+                    _engine?.DuplicateScene(Str(msg, "uuid"));
+                    SceneChanged();
+                    break;
+                case "removeScene":
+                    Report("Scene", _engine?.RemoveScene(Str(msg, "uuid")));
+                    SceneChanged();
+                    break;
+                case "moveScene":
+                    _engine?.MoveScene(Str(msg, "uuid"), (int?)msg["index"] ?? 0);
+                    SceneChanged();
+                    break;
+                case "rename":
+                    Report("Rename", _engine?.Rename(Str(msg, "uuid"), Str(msg, "name")));
+                    SceneChanged();
+                    break;
+                case "addSource":
+                    if (_engine?.AddSource(Str(msg, "scene"), Str(msg, "sourceType"), Str(msg, "name")) is { } added)
+                    {
+                        SceneChanged();
+                        PostForm(_engine.SourceForm(added.SourceUuid), Str(msg, "scene"), added.ItemId);
+                    }
+                    else Report("Add source", "Couldn't create that source. Its plugin may not be loaded (see the log).");
+                    break;
+                case "removeItem":
+                    _engine?.RemoveItem(Str(msg, "scene"), (long?)msg["id"] ?? -1);
+                    SceneChanged();
                     break;
                 case "setItemVisible":
-                    _engine?.SetItemVisible((int?)msg["id"] ?? -1, (bool?)msg["visible"] ?? true);
-                    PostState();
+                    _engine?.SetItemVisible(Str(msg, "scene"), (long?)msg["id"] ?? -1, (bool?)msg["visible"] ?? true);
+                    SceneChanged();
                     break;
                 case "setItemLocked":
-                    _engine?.SetItemLocked((int?)msg["id"] ?? -1, (bool?)msg["locked"] ?? false);
-                    PostState();
+                    _engine?.SetItemLocked(Str(msg, "scene"), (long?)msg["id"] ?? -1, (bool?)msg["locked"] ?? false);
+                    SceneChanged();
+                    break;
+                case "moveItem":
+                    _engine?.MoveItem(Str(msg, "scene"), (long?)msg["id"] ?? -1, (int?)msg["index"] ?? 0);
+                    SceneChanged();
+                    break;
+                case "setTransform":
+                    _engine?.SetTransform(Str(msg, "scene"), (long?)msg["id"] ?? -1, F(msg, "x"), F(msg, "y"), F(msg, "w"), F(msg, "h"), F(msg, "rot"));
+                    SceneChanged();
+                    break;
+                case "quickTransform":
+                    _engine?.QuickTransform(Str(msg, "scene"), (long?)msg["id"] ?? -1, Str(msg, "action"));
+                    SceneChanged();
+                    break;
+                case "setTransition":
+                    if (_engine != null) { _engine.TransitionMs = (uint)Math.Clamp((int?)msg["ms"] ?? 300, 0, 5000); SceneChanged(); }
+                    break;
+                case "openSourceForm":
+                    PostForm(_engine?.SourceForm(Str(msg, "uuid")), (string?)msg["scene"], (long?)msg["id"]);
+                    break;
+                case "updateSource":
+                    PostForm(_engine?.UpdateSource(Str(msg, "uuid"), msg["patch"] as JsonObject ?? [], (string?)msg["changed"]), (string?)msg["scene"], (long?)msg["id"], refresh: true);
+                    SceneChanged();
+                    break;
+                case "pressButton":
+                    PostForm(_engine?.PressButton(Str(msg, "uuid"), Str(msg, "name")), (string?)msg["scene"], (long?)msg["id"], refresh: true);
+                    break;
+                case "browsePath":
+                    if (PickPath(Str(msg, "mode"), (string?)msg["filter"], (string?)msg["current"]) is { } picked)
+                        Post(new { type = "pathPicked", uuid = Str(msg, "uuid"), prop = Str(msg, "prop"), path = picked });
                     break;
                 case "saveSettings":
                     SaveSettings(msg["settings"]?.AsObject());
@@ -186,6 +252,8 @@ public sealed class MainWindow : Window
             canvas = _engine == null ? null : $"{_engine.Video.BaseWidth}×{_engine.Video.BaseHeight} @ {_engine.Video.Fps}",
         },
         scenes = _engine?.Scenes ?? [],
+        sourceTypes = _sourceTypes,
+        transitionMs = _engine?.TransitionMs ?? 300,
         audio = _engine?.AudioChannels.Select(a => new { id = a.Id, name = a.Name, kind = a.Kind.ToString().ToLowerInvariant(), db = Finite(a.VolumeDb), muted = a.Muted }),
         streaming = _engine?.IsStreaming ?? false,
         recording = _engine?.IsRecording ?? false,
@@ -253,7 +321,12 @@ public sealed class MainWindow : Window
                 new VideoSettings(Fps: _settings.Fps),
                 new EncoderSettings(VideoBitrateKbps: _settings.VideoBitrateKbps));
             _engine.OutputChanged += s => Dispatcher.BeginInvoke(() => OnOutputChanged(s));
-            _engine.BuildStarterScene();
+            _engine.InitScenes();
+            _engine.CreateGlobalAudio();
+            var extra = _engine.LoadCollection(ScenesPath);
+            if (extra == null) _engine.BuildStarterScene();
+            else RestoreAudio(extra["audio"] as JsonObject);
+            _sourceTypes = _engine.SourceTypes();
             if (_previewHost != null) _preview = new ObsPreview(_previewHost.Hwnd, 16, 16, _engine.Video);
         }
         catch (Exception ex)
@@ -263,6 +336,72 @@ public sealed class MainWindow : Window
             _engine?.Dispose();
             _engine = null;
         }
+    }
+
+    // ------------------------------------------------------------------ scenes: helpers, saving
+
+    private IReadOnlyList<SourceType> _sourceTypes = [];
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    private static string ScenesPath => Path.Combine(AppSettings.Dir, "scenes.json");
+
+    private static string Str(JsonObject m, string key) => (string?)m[key] ?? "";
+    private static float F(JsonObject m, string key) => (float?)(double?)m[key] ?? 0f;
+
+    /// <summary>Something in the scene collection changed: refresh the UI and save soon.</summary>
+    private void SceneChanged()
+    {
+        PostState();
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveScenes()
+    {
+        _saveTimer.Stop();
+        if (_engine == null) return;
+        try
+        {
+            var audio = new JsonObject();
+            foreach (var a in _engine.AudioChannels)
+                audio[a.Id] = new JsonObject { ["db"] = Finite(a.VolumeDb), ["muted"] = a.Muted };
+            _engine.SaveCollection(ScenesPath, new JsonObject { ["audio"] = audio });
+        }
+        catch (Exception ex) { ObsLog_Write(LogLevel.Error, $"[OAO] saving scenes failed: {ex.Message}"); }
+    }
+
+    private void RestoreAudio(JsonObject? audio)
+    {
+        if (audio == null || _engine == null) return;
+        foreach (var a in _engine.AudioChannels)
+            if (audio[a.Id] is JsonObject o)
+            {
+                if ((double?)o["db"] is { } db) a.VolumeDb = db <= -100 ? float.NegativeInfinity : (float)db;
+                if ((bool?)o["muted"] is { } muted) a.Muted = muted;
+            }
+    }
+
+    private void PostForm(JsonObject? form, string? scene, long? itemId, bool refresh = false)
+    {
+        if (form == null) { Post(new { type = "toast", kind = "error", text = "That source no longer exists." }); return; }
+        form["scene"] = scene;
+        form["itemId"] = itemId;
+        form["refresh"] = refresh;
+        _web.CoreWebView2?.PostWebMessageAsJson(new JsonObject { ["type"] = "sourceForm", ["form"] = form }.ToJsonString());
+    }
+
+    /// <summary>File/folder picker for "path" settings (image file, media file, folder…).</summary>
+    private string? PickPath(string mode, string? obsFilter, string? current)
+    {
+        var dir = string.IsNullOrEmpty(current) ? null : Directory.Exists(current) ? current : Path.GetDirectoryName(current);
+        if (mode == "folder")
+        {
+            var d = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = dir ?? "" };
+            return d.ShowDialog(this) == true ? d.FolderName : null;
+        }
+        Microsoft.Win32.FileDialog f = mode == "save" ? new Microsoft.Win32.SaveFileDialog() : new Microsoft.Win32.OpenFileDialog();
+        f.Filter = PathFilter.ToWin32(obsFilter);
+        if (dir != null) f.InitialDirectory = dir;
+        return f.ShowDialog(this) == true ? f.FileName : null;
     }
 
     private void OnOutputChanged(OutputState s)
@@ -316,6 +455,7 @@ public sealed class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        SaveScenes();
         _logTimer.Stop();
         _meterTimer.Stop();
         _statsTimer.Stop();

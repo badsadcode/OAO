@@ -39,20 +39,29 @@
   <section class="dock" data-dock="scenes">
     <header draggable="true"><i data-icon="layers"></i><h2>Scenes</h2>
       <span class="actions">
-        <button class="icon-btn m2" title="Add scene (M2)" disabled><i data-icon="plus"></i></button>
-        <button class="icon-btn m2" title="Duplicate (M2)" disabled><i data-icon="copy"></i></button>
-        <button class="icon-btn m2" title="Delete (M2)" disabled><i data-icon="trash"></i></button>
+        <button class="icon-btn" id="btnAddScene" title="Add scene"><i data-icon="plus"></i></button>
+        <button class="icon-btn" id="btnDupScene" title="Duplicate the current scene"><i data-icon="copy"></i></button>
+        <button class="icon-btn" id="btnDelScene" title="Delete the current scene"><i data-icon="trash"></i></button>
       </span>
     </header>
     <div class="body list" id="sceneList"></div>
+    <div class="dock-foot">
+      <span class="muted">Transition</span>
+      <select id="transitionSel" title="How scenes change">
+        <option value="0">Cut</option>
+        <option value="300">Fade · 0.3 s</option>
+        <option value="600">Fade · 0.6 s</option>
+        <option value="1000">Fade · 1 s</option>
+      </select>
+    </div>
   </section>
 
   <section class="dock" data-dock="sources">
     <header draggable="true"><i data-icon="monitorList"></i><h2>Sources</h2>
       <span class="actions">
-        <button class="icon-btn m2" title="Add source (M2)" disabled><i data-icon="plus"></i></button>
-        <button class="icon-btn m2" title="Duplicate (M2)" disabled><i data-icon="copy"></i></button>
-        <button class="icon-btn m2" title="Remove (M2)" disabled><i data-icon="trash"></i></button>
+        <button class="icon-btn" id="btnAddSource" title="Add a source"><i data-icon="plus"></i></button>
+        <button class="icon-btn" id="btnSourceProps" title="Properties of the selected source"><i data-icon="gear"></i></button>
+        <button class="icon-btn" id="btnDelSource" title="Remove the selected source"><i data-icon="trash"></i></button>
       </span>
     </header>
     <div class="body list" id="sourceList"></div>
@@ -116,6 +125,38 @@
 </footer>
 
 <div class="menu-pop" id="menuPop" hidden></div>
+
+<!-- Properties: floats over the side column, so the preview stays visible while you edit. -->
+<aside class="drawer floating" id="propsDrawer" hidden>
+  <header>
+    <i data-icon="layers" id="propIcon"></i>
+    <div class="ptitle"><input id="propName" spellcheck="false" title="Rename"><span class="muted" id="propType"></span></div>
+    <button class="icon-btn" id="btnPropsClose" title="Close"><i data-icon="close"></i></button>
+  </header>
+  <div class="drawer-body">
+    <section id="propTransform">
+      <h4>Position &amp; size <span class="muted" id="trInfo"></span></h4>
+      <div class="tr-grid">
+        <label>X<input type="number" id="trX" step="1"></label>
+        <label>Y<input type="number" id="trY" step="1"></label>
+        <label>Width<input type="number" id="trW" step="1" min="1"></label>
+        <label>Height<input type="number" id="trH" step="1" min="1"></label>
+        <label>Rotation<input type="number" id="trRot" step="1"></label>
+      </div>
+      <div class="quick">
+        <button class="ghost" data-quick="fit" title="Fit inside the canvas, keep proportions">Fit</button>
+        <button class="ghost" data-quick="cover" title="Fill the canvas, keep proportions (crops)">Fill</button>
+        <button class="ghost" data-quick="stretch" title="Stretch to the canvas">Stretch</button>
+        <button class="ghost" data-quick="center" title="Center on the canvas">Center</button>
+        <button class="ghost" data-quick="reset" title="Original size at the top-left">Reset</button>
+      </div>
+    </section>
+    <section>
+      <h4>Settings</h4>
+      <div id="propForm" class="pform"></div>
+    </section>
+  </div>
+</aside>
 <div class="toasts" id="toasts"></div>
 
 <dialog id="dlgSettings">
@@ -151,6 +192,18 @@
   </form>
 </dialog>
 
+<dialog id="dlgAddSource" class="wide">
+  <form method="dialog">
+    <h3>Add a source</h3>
+    <div class="types" id="addTypes"></div>
+    <label><span>Name</span><input id="addName" spellcheck="false" placeholder="pick a type above"></label>
+    <menu>
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="btnAddConfirm" value="add" class="primary">Add</button>
+    </menu>
+  </form>
+</dialog>
+
 <dialog id="dlgTheme">
   <form method="dialog">
     <h3>Theme</h3>
@@ -166,6 +219,8 @@
 </dialog>
 
 <script src="icons.js"></script>
+<script src="fakehost.js"></script>
 <script src="app.js"></script>
+<script src="scenes.js"></script>
 </body>
 </html>

@@ -10,6 +10,11 @@ namespace OAO.Engine.Interop;
 
 internal static partial class Obs
 {
+    internal const uint OBS_SOURCE_VIDEO = 1 << 0, OBS_SOURCE_AUDIO = 1 << 1, OBS_SOURCE_DEPRECATED = 1 << 8, OBS_SOURCE_CAP_DISABLED = 1 << 10;
+
+    /// <summary>Copies a libobs-owned UTF-8 string (null stays null).</summary>
+    internal static string? Str(nint p) => p == 0 ? null : Marshal.PtrToStringUTF8(p);
+
     private const string Lib = "obs";
 
     // ---- core lifecycle (obs.h)
@@ -80,6 +85,87 @@ internal static partial class Obs
     [LibraryImport(Lib)] internal static partial int obs_output_get_frames_dropped(nint output);
     [LibraryImport(Lib)] internal static partial int obs_output_get_total_frames(nint output);
     [LibraryImport(Lib)] internal static partial float obs_output_get_congestion(nint output);
+
+    // ---- M2: scenes, sources, transitions, persistence
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_source_create_private(string id, string name, nint settings);
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_ref(nint source);
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_uuid(nint source);   // const char*
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_name(nint source);   // const char*
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_unversioned_id(nint source); // const char*
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_id(nint source); // const char*
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial void obs_source_set_name(nint source, string name);
+    [LibraryImport(Lib)] internal static partial void obs_source_remove(nint source);
+    [LibraryImport(Lib)] internal static partial uint obs_source_get_width(nint source);
+    [LibraryImport(Lib)] internal static partial uint obs_source_get_height(nint source);
+    [LibraryImport(Lib)] internal static partial uint obs_source_get_output_flags(nint source);
+    [LibraryImport(Lib)] internal static partial nint obs_source_get_settings(nint source); // new ref
+    [LibraryImport(Lib)] internal static partial nint obs_source_properties(nint source);   // caller destroys
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_get_source_by_uuid(string uuid); // new ref
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_get_source_by_name(string name); // new ref
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial uint obs_get_source_output_flags(string id);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_source_get_display_name(string id);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial ObsIconType obs_source_get_icon_type(string id);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_enum_input_types2(nuint idx, out nint id, out nint unversionedId);
+
+    [LibraryImport(Lib)] internal static partial nint obs_scene_from_source(nint source);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_scene_duplicate(nint scene, string name, ObsSceneDuplicateType type);
+    [LibraryImport(Lib)] internal static unsafe partial void obs_scene_enum_items(nint scene, delegate* unmanaged[Cdecl]<nint, nint, nint, byte> callback, nint param);
+    [LibraryImport(Lib)] internal static partial nint obs_scene_find_sceneitem_by_id(nint scene, long id);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_remove(nint item);
+    [LibraryImport(Lib)] internal static partial nint obs_sceneitem_get_source(nint item);
+    [LibraryImport(Lib)] internal static partial long obs_sceneitem_get_id(nint item);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_get_info2(nint item, out ObsTransformInfo info);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_info2(nint item, ref ObsTransformInfo info);
+    [LibraryImport(Lib)] internal static partial void obs_sceneitem_set_order_position(nint item, int position);
+
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_transition_start(nint transition, ObsTransitionMode mode, uint durationMs, nint dest);
+    [LibraryImport(Lib)] internal static partial void obs_transition_set(nint transition, nint source);
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_data_create_from_json(string json);
+    [LibraryImport(Lib)] internal static partial nint obs_data_get_json(nint data);               // owned by data
+    [LibraryImport(Lib)] internal static partial nint obs_data_get_json_with_defaults(nint data); // owned by data
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial void obs_data_set_array(nint data, string name, nint array);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_data_get_array(nint data, string name);
+    [LibraryImport(Lib)] internal static partial void obs_data_array_release(nint array);
+    [LibraryImport(Lib)] internal static partial nint obs_save_sources();
+    [LibraryImport(Lib)] internal static unsafe partial void obs_load_sources(nint array, delegate* unmanaged[Cdecl]<nint, nint, void> callback, nint param);
+
+    // ---- source properties (obs-properties.h): the generic settings forms
+    [LibraryImport(Lib)] internal static partial void obs_properties_destroy(nint props);
+    [LibraryImport(Lib)] internal static partial nint obs_properties_first(nint props);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_properties_get(nint props, string name);
+    [LibraryImport(Lib)] internal static partial void obs_properties_apply_settings(nint props, nint settings);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_next(ref nint p);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_modified(nint p, nint settings);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_button_clicked(nint p, nint obj);
+    [LibraryImport(Lib)] internal static partial nint obs_property_name(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_description(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_long_description(nint p);
+    [LibraryImport(Lib)] internal static partial ObsPropertyType obs_property_get_type(nint p);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_enabled(nint p);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_visible(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_int_min(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_int_max(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_int_step(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_int_type(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_int_suffix(nint p);
+    [LibraryImport(Lib)] internal static partial double obs_property_float_min(nint p);
+    [LibraryImport(Lib)] internal static partial double obs_property_float_max(nint p);
+    [LibraryImport(Lib)] internal static partial double obs_property_float_step(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_float_suffix(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_float_type(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_text_type(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_path_type(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_path_filter(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_list_type(nint p);
+    [LibraryImport(Lib)] internal static partial int obs_property_list_format(nint p);
+    [LibraryImport(Lib)] internal static partial nuint obs_property_list_item_count(nint p);
+    [LibraryImport(Lib)] internal static partial nint obs_property_list_item_name(nint p, nuint idx);
+    [LibraryImport(Lib)] internal static partial nint obs_property_list_item_string(nint p, nuint idx);
+    [LibraryImport(Lib)] internal static partial long obs_property_list_item_int(nint p, nuint idx);
+    [LibraryImport(Lib)] internal static partial double obs_property_list_item_float(nint p, nuint idx);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] internal static partial bool obs_property_list_item_disabled(nint p, nuint idx);
+    [LibraryImport(Lib)] internal static partial nint obs_property_group_content(nint p);
 
     // ---- encoders, services, outputs
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint obs_video_encoder_create(string id, string name, nint settings, nint hotkeyData);
@@ -181,5 +267,22 @@ internal enum ObsScaleType { Disable = 0, Point = 1, Bicubic = 2, Bilinear = 3, 
 internal enum SpeakerLayout { Unknown = 0, Mono = 1, Stereo = 2 }
 internal enum GsColorFormat { Unknown = 0, BGRA = 5 }
 internal enum GsZStencilFormat { None = 0 }
+[StructLayout(LayoutKind.Sequential)]
+internal struct ObsTransformInfo
+{
+    public Vec2 Pos;
+    public float Rot;
+    public Vec2 Scale;
+    public uint Alignment;
+    public ObsBoundsType BoundsType;
+    public uint BoundsAlignment;
+    public Vec2 Bounds;
+    public byte CropToBounds; // bool
+}
+
+internal enum ObsPropertyType { Invalid, Bool, Int, Float, Text, Path, List, Color, Button, Font, EditableList, FrameRate, Group, ColorAlpha }
+internal enum ObsTransitionMode { Auto = 0, Manual = 1 }
+internal enum ObsSceneDuplicateType { Refs = 0, Copy = 1 }
+internal enum ObsIconType { Unknown, Image, Color, Slideshow, AudioInput, AudioOutput, DesktopCapture, WindowCapture, GameCapture, Camera, Text, Media, Browser, Custom, ProcessAudioOutput }
 internal enum ObsFaderType { Cubic = 0, Iec = 1, Log = 2 }
-internal enum ObsBoundsType { None = 0, Stretch = 1, ScaleInner = 2 }
+internal enum ObsBoundsType { None = 0, Stretch = 1, ScaleInner = 2, ScaleOuter = 3, ScaleToWidth = 4, ScaleToHeight = 5, MaxOnly = 6 }
